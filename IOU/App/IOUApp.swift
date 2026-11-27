@@ -23,7 +23,10 @@ struct IOUApp: App {
         )
     }
 
-    private var preferredColorScheme: ColorScheme? {
+    private var effectiveColorScheme: ColorScheme? {
+        if !authViewModel.isUnlocked || authViewModel.isPrivacyShieldVisible {
+            return .dark
+        }
         switch AppThemePreference(rawValue: selectedThemeRaw) ?? .system {
         case .system: return nil
         case .light: return .light
@@ -53,7 +56,7 @@ struct IOUApp: App {
             }
             .animation(.easeInOut(duration: 0.22), value: authViewModel.isUnlocked)
             .animation(.easeInOut(duration: 0.15), value: authViewModel.isPrivacyShieldVisible)
-            .preferredColorScheme(preferredColorScheme)
+            .preferredColorScheme(effectiveColorScheme)
             .environment(\.locale, Locale(identifier: "en_IN@numbers=latn"))
             .environment(container)
             .environment(coordinator)
