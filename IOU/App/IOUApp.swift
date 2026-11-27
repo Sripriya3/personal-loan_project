@@ -37,6 +37,9 @@ struct IOUApp: App {
                 if authViewModel.isUnlocked {
                     mainTabView
                         .transition(.opacity)
+                } else if !authViewModel.hasDismissedFrontPage {
+                    FrontPageView(viewModel: authViewModel)
+                        .transition(.opacity)
                 } else {
                     LockScreenView(viewModel: authViewModel)
                         .transition(.opacity)

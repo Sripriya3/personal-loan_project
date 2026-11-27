@@ -27,6 +27,7 @@
 		D7CBDDEE0337BD43D7978737 /* AddRecordViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BB6A4D78938FF2C8FAF5F7 /* AddRecordViewModel.swift */; };
 		38054110D26350B8CF711D30 /* AddRecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F61093708278B1B214A679C5 /* AddRecordView.swift */; };
 		FA1D7F0A9211EA746BB6437B /* AuthenticationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 881181531BDE5D16EE519EA4 /* AuthenticationViewModel.swift */; };
+		97A47FB5D4AEFE2CF2043948 /* FrontPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C4553FFC188F6F690BA295 /* FrontPageView.swift */; };
 		3C730D2332BD0FBB86C34392 /* LockScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E97A96EB41E52FCCCCF615C4 /* LockScreenView.swift */; };
 		18DF5CB07E01AE7EC8B4E4C4 /* PinSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BBA4AA9FEA4D37BEF702BBE /* PinSetupView.swift */; };
 		D417498508EEE0D87CC21BED /* DashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E9FE1CEFE4CB51336CF49 /* DashboardViewModel.swift */; };
@@ -97,6 +98,7 @@
 		10BB6A4D78938FF2C8FAF5F7 /* AddRecordViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AddRecordViewModel.swift"; path = "AddRecordViewModel.swift"; sourceTree = "<group>"; };
 		F61093708278B1B214A679C5 /* AddRecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AddRecordView.swift"; path = "AddRecordView.swift"; sourceTree = "<group>"; };
 		881181531BDE5D16EE519EA4 /* AuthenticationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AuthenticationViewModel.swift"; path = "AuthenticationViewModel.swift"; sourceTree = "<group>"; };
+		29C4553FFC188F6F690BA295 /* FrontPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FrontPageView.swift"; path = "FrontPageView.swift"; sourceTree = "<group>"; };
 		E97A96EB41E52FCCCCF615C4 /* LockScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LockScreenView.swift"; path = "LockScreenView.swift"; sourceTree = "<group>"; };
 		6BBA4AA9FEA4D37BEF702BBE /* PinSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PinSetupView.swift"; path = "PinSetupView.swift"; sourceTree = "<group>"; };
 		217E9FE1CEFE4CB51336CF49 /* DashboardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DashboardViewModel.swift"; path = "DashboardViewModel.swift"; sourceTree = "<group>"; };
@@ -306,6 +308,7 @@
 		D56DFFA2D8272D0F126299BC /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				29C4553FFC188F6F690BA295 /* FrontPageView.swift */,
 				E97A96EB41E52FCCCCF615C4 /* LockScreenView.swift */,
 				6BBA4AA9FEA4D37BEF702BBE /* PinSetupView.swift */,
 			);
@@ -618,6 +621,7 @@
 				D7CBDDEE0337BD43D7978737 /* AddRecordViewModel.swift in Sources */,
 				38054110D26350B8CF711D30 /* AddRecordView.swift in Sources */,
 				FA1D7F0A9211EA746BB6437B /* AuthenticationViewModel.swift in Sources */,
+				97A47FB5D4AEFE2CF2043948 /* FrontPageView.swift in Sources */,
 				3C730D2332BD0FBB86C34392 /* LockScreenView.swift in Sources */,
 				18DF5CB07E01AE7EC8B4E4C4 /* PinSetupView.swift in Sources */,
 				D417498508EEE0D87CC21BED /* DashboardViewModel.swift in Sources */,

@@ -10,6 +10,7 @@ final class AuthenticationViewModel {
     private let keychainService: KeychainServicing
 
     var isUnlocked: Bool = false
+    var hasDismissedFrontPage: Bool = false
     var isPrivacyShieldVisible: Bool = false
     var needsInitialPinSetup: Bool = false
 
@@ -83,15 +84,31 @@ final class AuthenticationViewModel {
             isUnlocked = false
             showPINPad = true
         } else if !appLockEnabled {
-            isUnlocked = true
+            showPINPad = false
         } else if !biometricsEnabled || !biometricsAvailable {
             showPINPad = true
         }
     }
 
+    func proceedFromFrontPage() {
+        hasDismissedFrontPage = true
+        refreshState()
+        if !appLockEnabled && !needsInitialPinSetup {
+            isUnlocked = true
+        }
+    }
+
+    func returnToFrontPage() {
+        guard !isUnlocked else { return }
+        enteredPIN = ""
+        errorMessage = nil
+        hasAttemptedAutoBiometricsForCurrentLock = false
+        hasDismissedFrontPage = false
+    }
+
     func triggerInitialBiometricsIfNeeded() async {
         refreshState()
-        guard !isUnlocked, !needsInitialPinSetup, appLockEnabled else { return }
+        guard hasDismissedFrontPage, !isUnlocked, !needsInitialPinSetup, appLockEnabled else { return }
         guard biometricsEnabled, biometricsAvailable else {
             showPINPad = true
             return
@@ -185,7 +202,7 @@ final class AuthenticationViewModel {
             isPrivacyShieldVisible = true
         case .active:
             isPrivacyShieldVisible = false
-            if !isUnlocked && appLockEnabled && !needsInitialPinSetup {
+            if hasDismissedFrontPage && !isUnlocked && appLockEnabled && !needsInitialPinSetup {
                 Task {
                     await triggerInitialBiometricsIfNeeded()
                 }

@@ -68,7 +68,12 @@ final class AuthenticationViewModelTests: XCTestCase {
         let auth = MockAuthService()
         let vm = AuthenticationViewModel(authService: auth, keychainService: keychain)
 
+        XCTAssertFalse(vm.hasDismissedFrontPage)
         XCTAssertTrue(vm.needsInitialPinSetup)
+        XCTAssertFalse(vm.isUnlocked)
+
+        vm.proceedFromFrontPage()
+        XCTAssertTrue(vm.hasDismissedFrontPage)
         XCTAssertFalse(vm.isUnlocked)
 
         // Enter 1234 then confirm 1234

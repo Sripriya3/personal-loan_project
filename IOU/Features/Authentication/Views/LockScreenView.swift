@@ -16,7 +16,20 @@ struct LockScreenView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 24) {
-                Spacer(minLength: 16)
+                HStack {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            viewModel.returnToFrontPage()
+                        }
+                    } label: {
+                        Label("Front Page", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.white.opacity(0.8))
+                    }
+                    Spacer()
+                }
+
+                Spacer(minLength: 8)
 
                 headerSection
 
