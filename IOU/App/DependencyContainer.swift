@@ -1,16 +1,20 @@
 import Foundation
 import Observation
 
-/// Central dependency container managing services and synchronized record state across the app.
+/// Central dependency container managing services and synchronized SwiftData state across the app.
 @MainActor
 @Observable
 final class DependencyContainer {
     let persistenceService: PersistenceService
+    let rewardPointsService: RewardPointsService
+    let transactionService: TransactionService
     let keychainService: KeychainServicing
     let authenticationService: AuthenticationServicing
     let notificationService: NotificationServicing
 
     var records: [IOURecord] = []
+    var people: [PersonProfile] = []
+    var rewardTransactions: [RewardTransaction] = []
     var dataVersion: Int = 0
     var persistenceErrorMessage: String?
 
@@ -20,17 +24,26 @@ final class DependencyContainer {
         authenticationService: AuthenticationServicing = AuthenticationService(),
         notificationService: NotificationServicing = NotificationService()
     ) {
+        let resolvedPersistence: PersistenceService
         if let persistenceService {
-            self.persistenceService = persistenceService
+            resolvedPersistence = persistenceService
         } else {
             do {
-                self.persistenceService = try PersistenceService(inMemory: false)
+                resolvedPersistence = try PersistenceService(inMemory: false)
             } catch {
-                // Fallback only if disk store initialization fails catastrophically; surface error to UI.
                 self.persistenceErrorMessage = "Storage initialization error: \(error.localizedDescription)"
-                self.persistenceService = try! PersistenceService(inMemory: true)
+                resolvedPersistence = try! PersistenceService(inMemory: true)
             }
         }
+
+        self.persistenceService = resolvedPersistence
+        let rewardsService = RewardPointsService(persistenceService: resolvedPersistence)
+        self.rewardPointsService = rewardsService
+        self.transactionService = TransactionService(
+            persistenceService: resolvedPersistence,
+            rewardPointsService: rewardsService,
+            notificationService: notificationService
+        )
         self.keychainService = keychainService
         self.authenticationService = authenticationService
         self.notificationService = notificationService
@@ -40,6 +53,8 @@ final class DependencyContainer {
     func refreshRecords() {
         do {
             records = try persistenceService.fetchAllRecords()
+            people = try persistenceService.fetchAllPeople()
+            rewardTransactions = try persistenceService.fetchAllRewardTransactions()
             dataVersion &+= 1
         } catch {
             persistenceErrorMessage = error.localizedDescription
@@ -61,6 +76,18 @@ final class DependencyContainer {
         let enabled = notificationsEnabled
         Task {
             await notificationService.scheduleReminders(for: record, enabled: enabled)
+        }
+    }
+
+    func syncDueDateMonitoring() {
+        let currentRecords = records
+        let enabled = notificationsEnabled
+        Task {
+            await DueDateMonitoringService.syncDueNotifications(
+                records: currentRecords,
+                notificationService: notificationService,
+                notificationsEnabled: enabled
+            )
         }
     }
 

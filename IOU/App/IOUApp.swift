@@ -64,6 +64,15 @@ struct IOUApp: App {
             .modelContainer(container.persistenceService.container)
             .onChange(of: scenePhase) { oldPhase, newPhase in
                 authViewModel.handleScenePhaseChange(from: oldPhase, to: newPhase)
+                if newPhase == .active {
+                    container.refreshRecords()
+                    container.syncDueDateMonitoring()
+                }
+            }
+            .onChange(of: authViewModel.isUnlocked) { _, unlocked in
+                if unlocked {
+                    container.syncDueDateMonitoring()
+                }
             }
         }
     }
@@ -72,38 +81,59 @@ struct IOUApp: App {
         @Bindable var boundCoordinator = coordinator
 
         return TabView(selection: $boundCoordinator.selectedTab) {
-            NavigationStack(path: $boundCoordinator.dashboardPath) {
+            NavigationStack(path: $boundCoordinator.homePath) {
                 DashboardView()
             }
             .tabItem {
-                Label(AppTab.dashboard.title, systemImage: AppTab.dashboard.systemImage)
+                Label(AppTab.home.title, systemImage: AppTab.home.systemImage)
             }
-            .tag(AppTab.dashboard)
+            .tag(AppTab.home)
 
-            NavigationStack(path: $boundCoordinator.recordsPath) {
+            NavigationStack(path: $boundCoordinator.peoplePath) {
+                PeopleListView()
+            }
+            .tabItem {
+                Label(AppTab.people.title, systemImage: AppTab.people.systemImage)
+            }
+            .tag(AppTab.people)
+
+            NavigationStack(path: $boundCoordinator.transactionsPath) {
                 RecordsListView()
             }
             .tabItem {
-                Label(AppTab.records.title, systemImage: AppTab.records.systemImage)
+                Label(AppTab.transactions.title, systemImage: AppTab.transactions.systemImage)
             }
-            .tag(AppTab.records)
+            .tag(AppTab.transactions)
 
             NavigationStack {
-                AddRecordView()
+                RewardsDashboardView()
             }
             .tabItem {
-                Label(AppTab.add.title, systemImage: AppTab.add.systemImage)
+                Label(AppTab.rewards.title, systemImage: AppTab.rewards.systemImage)
             }
-            .tag(AppTab.add)
+            .tag(AppTab.rewards)
 
             NavigationStack {
                 SettingsView()
             }
             .tabItem {
-                Label(AppTab.settings.title, systemImage: AppTab.settings.systemImage)
+                Label(AppTab.profile.title, systemImage: AppTab.profile.systemImage)
             }
-            .tag(AppTab.settings)
+            .tag(AppTab.profile)
         }
         .tint(AppTheme.primaryBlue)
+        .sheet(item: $boundCoordinator.addRecordSheet) { sheetContext in
+            AddRecordView(
+                initialType: sheetContext.initialType,
+                initialPersonName: sheetContext.initialPersonName,
+                isPresentedAsSheet: true
+            )
+        }
+        .sheet(isPresented: $boundCoordinator.showQuickRepaymentSheet) {
+            QuickRepaymentPickerSheet()
+        }
+        .sheet(isPresented: $boundCoordinator.showAddPersonSheet) {
+            AddPersonView()
+        }
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Manages partial and full repayment submissions with overpayment and duplicate-submit guards.
+/// Manages partial and full repayment submissions, duplicate guards, and reward point allocation.
 @MainActor
 @Observable
 final class AddRepaymentViewModel {
@@ -14,6 +14,7 @@ final class AddRepaymentViewModel {
     var validationError: String?
     var hasAttemptedSubmit: Bool = false
     var isSubmitting: Bool = false
+    var earnedPointsTotal: Int = 0
 
     init(record: IOURecord) {
         self.record = record
@@ -63,13 +64,14 @@ final class AddRepaymentViewModel {
         defer { isSubmitting = false }
 
         do {
-            _ = try container.persistenceService.addRepayment(
+            let result = try container.transactionService.recordRepayment(
                 to: record,
                 amount: amount,
                 repaymentDate: repaymentDate,
-                notes: notes
+                notes: notes,
+                notificationsEnabled: container.notificationsEnabled
             )
-            container.syncNotifications(for: record)
+            earnedPointsTotal = result.awardedRewards.reduce(0) { $0 + $1.points }
             container.refreshRecords()
             return true
         } catch {

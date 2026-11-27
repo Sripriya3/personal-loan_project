@@ -1,11 +1,15 @@
 import SwiftUI
 
-/// Reusable transaction card row used across Dashboard and Records list.
+/// Reusable transaction card row used across Home, People, and Transactions screens.
 struct TransactionRowView: View {
     let record: IOURecord
 
     private var typeColor: Color {
         AppTheme.color(for: record.transactionType)
+    }
+
+    private var status: PaymentStatus {
+        record.paymentStatus
     }
 
     var body: some View {
@@ -36,7 +40,7 @@ struct TransactionRowView: View {
                             .foregroundStyle(AppTheme.textSecondary)
                             .lineLimit(1)
                     } else {
-                        Text(record.category)
+                        Text("\(record.category) • \(record.paymentFrequency.displayName)")
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -63,14 +67,14 @@ struct TransactionRowView: View {
                             )
                         }
                     } else {
-                        Text(record.settlementStatus == .settled ? "Original" : "Outstanding")
+                        Text(status == .paid ? "Paid" : "Outstanding")
                             .font(.caption2)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
             }
 
-            if record.totalRepaid > .zero && record.settlementStatus != .settled {
+            if record.totalRepaid > .zero && status != .paid {
                 ProgressBarView(
                     progress: record.repaymentProgress,
                     tint: typeColor,
@@ -79,13 +83,16 @@ struct TransactionRowView: View {
             }
 
             HStack {
-                StatusBadgeView(status: record.settlementStatus, isOverdue: record.isOverdue)
+                StatusBadgeView(
+                    paymentStatus: status,
+                    overdueDays: record.overdueDays()
+                )
 
                 Spacer()
 
-                Text(record.dueDate.dueStatusText(isSettled: record.settlementStatus == .settled))
+                Text(record.dueDate.dueStatusText(isSettled: status == .paid))
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(record.isOverdue ? AppTheme.danger : AppTheme.textSecondary)
+                    .foregroundStyle(status == .overdue ? AppTheme.danger : AppTheme.textSecondary)
             }
         }
         .padding(14)
@@ -94,7 +101,7 @@ struct TransactionRowView: View {
         .overlay(
             RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
                 .stroke(
-                    record.isOverdue ? AppTheme.danger.opacity(0.45) : AppTheme.border.opacity(0.65),
+                    status == .overdue ? AppTheme.danger.opacity(0.45) : AppTheme.border.opacity(0.65),
                     lineWidth: 1
                 )
         )

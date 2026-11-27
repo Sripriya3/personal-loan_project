@@ -1,6 +1,6 @@
 import Foundation
 
-/// Serializes IOU records and repayment history into portable JSON or CSV files for local export.
+/// Serializes and restores IOU records, repayments, and reward logs as portable JSON/CSV backups.
 enum DataExporter {
     struct ExportRepayment: Codable {
         let id: UUID
@@ -17,6 +17,7 @@ enum DataExporter {
         let totalRepaid: Decimal
         let outstandingAmount: Decimal
         let settlementStatus: String
+        let paymentFrequency: String?
         let transactionDate: Date
         let dueDate: Date
         let category: String
@@ -37,6 +38,7 @@ enum DataExporter {
                 totalRepaid: record.totalRepaid,
                 outstandingAmount: record.outstandingAmount,
                 settlementStatus: record.settlementStatus.rawValue,
+                paymentFrequency: record.paymentFrequency.rawValue,
                 transactionDate: record.transactionDate,
                 dueDate: record.dueDate,
                 category: record.category,
@@ -61,15 +63,72 @@ enum DataExporter {
         let data = try encoder.encode(payload)
 
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("IOU_Export_\(timestampSuffix()).json")
+            .appendingPathComponent("IOU_Backup_\(timestampSuffix()).json")
         try data.write(to: url, options: .atomic)
         return url
+    }
+
+    /// Restores records and repayments from a JSON backup exported by `exportJSON(records:)`, skipping existing IDs.
+    @MainActor
+    static func importJSONBackup(from url: URL, into persistenceService: PersistenceService) throws -> Int {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+
+        let data = try Data(contentsOf: url)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode([ExportRecord].self, from: data)
+
+        let existingIDs = Set(try persistenceService.fetchAllRecords().map(\.id))
+        var importedCount = 0
+
+        for item in decoded where !existingIDs.contains(item.id) {
+            let type = TransactionType(rawValue: item.transactionType) ?? .lent
+            let freq = PaymentFrequency(rawValue: item.paymentFrequency ?? "") ?? .oneTime
+            let person = try persistenceService.findOrCreatePerson(named: item.personName)
+
+            let record = IOURecord(
+                id: item.id,
+                personName: item.personName,
+                transactionType: type,
+                amount: item.originalAmount.roundedCurrency,
+                transactionDate: item.transactionDate,
+                dueDate: item.dueDate,
+                paymentFrequency: freq,
+                category: item.category,
+                recordDescription: item.description,
+                notes: item.notes,
+                createdAt: item.createdAt,
+                updatedAt: item.updatedAt,
+                person: person
+            )
+            persistenceService.context.insert(record)
+
+            for rep in item.repayments {
+                let repayment = Repayment(
+                    id: rep.id,
+                    amount: rep.amount.roundedCurrency,
+                    repaymentDate: rep.repaymentDate,
+                    notes: rep.notes,
+                    createdAt: rep.repaymentDate,
+                    record: record
+                )
+                record.repayments.append(repayment)
+                persistenceService.context.insert(repayment)
+            }
+            importedCount += 1
+        }
+
+        try persistenceService.saveContext()
+        return importedCount
     }
 
     static func exportCSV(records: [IOURecord]) throws -> URL {
         let iso = ISO8601DateFormatter()
         var lines: [String] = [
-            "ID,Person,Type,OriginalAmount,TotalRepaid,Outstanding,Status,TransactionDate,DueDate,Category,Description,Notes,RepaymentCount"
+            "ID,Person,Type,OriginalAmount,TotalRepaid,Outstanding,Status,Frequency,TransactionDate,DueDate,Category,Description,Notes,RepaymentCount"
         ]
 
         for record in records {
@@ -80,7 +139,8 @@ enum DataExporter {
                 "\(record.amount)",
                 "\(record.totalRepaid)",
                 "\(record.outstandingAmount)",
-                csvEscape(record.settlementStatus.rawValue),
+                csvEscape(record.paymentStatus.rawValue),
+                csvEscape(record.paymentFrequency.rawValue),
                 iso.string(from: record.transactionDate),
                 iso.string(from: record.dueDate),
                 csvEscape(record.category),

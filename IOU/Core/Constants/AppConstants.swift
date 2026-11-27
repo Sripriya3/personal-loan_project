@@ -11,7 +11,18 @@ enum AppConstants {
         static let biometricsEnabled = "biometricsEnabled"
         static let appLockEnabled = "appLockEnabled"
         static let notificationsEnabled = "notificationsEnabled"
+        static let userDisplayName = "userDisplayName"
+        static let userAvatarColorHex = "userAvatarColorHex"
     }
+
+    static let avatarPaletteHex: [String] = [
+        "#4169E1",
+        "#10B981",
+        "#0EA5E9",
+        "#F5A623",
+        "#8B5CF6",
+        "#EC4899"
+    ]
 
     enum Keychain {
         static let service = "com.iou.personalloan.keychain"

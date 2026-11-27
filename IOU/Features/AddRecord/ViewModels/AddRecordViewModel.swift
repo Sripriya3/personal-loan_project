@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Manages form state, validation, and SwiftData persistence for creating new IOU records.
+/// Manages form state, duplicate prevention, validation, and SwiftData persistence for creating new IOU records.
 @MainActor
 @Observable
 final class AddRecordViewModel {
@@ -10,6 +10,7 @@ final class AddRecordViewModel {
     var amountText: String = ""
     var transactionDate: Date = Date()
     var dueDate: Date = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
+    var paymentFrequency: PaymentFrequency = .oneTime
     var category: String = "Personal"
     var recordDescription: String = ""
     var notes: String = ""
@@ -17,6 +18,12 @@ final class AddRecordViewModel {
     var validationError: String?
     var hasAttemptedSubmit: Bool = false
     var isSubmitting: Bool = false
+    var showDuplicateConfirmation: Bool = false
+
+    init(initialType: TransactionType = .lent, initialPersonName: String = "") {
+        self.transactionType = initialType
+        self.personName = initialPersonName
+    }
 
     var parsedAmount: Decimal? {
         Decimal.parseAmount(amountText)
@@ -35,7 +42,7 @@ final class AddRecordViewModel {
         liveValidationMessage == nil && !isSubmitting
     }
 
-    func submit(container: DependencyContainer) -> IOURecord? {
+    func submit(container: DependencyContainer, allowDuplicate: Bool = false) -> IOURecord? {
         hasAttemptedSubmit = true
         if let error = liveValidationMessage {
             validationError = error
@@ -47,21 +54,34 @@ final class AddRecordViewModel {
             return nil
         }
 
+        if !allowDuplicate,
+           container.transactionService.findPotentialDuplicate(
+               personName: personName,
+               transactionType: transactionType,
+               amount: amount,
+               transactionDate: transactionDate,
+               in: container.records
+           ) != nil {
+            showDuplicateConfirmation = true
+            return nil
+        }
+
         isSubmitting = true
         defer { isSubmitting = false }
 
         do {
-            let record = try container.persistenceService.createRecord(
+            let record = try container.transactionService.createTransaction(
                 personName: personName,
                 transactionType: transactionType,
                 amount: amount,
                 transactionDate: transactionDate,
                 dueDate: dueDate,
+                paymentFrequency: paymentFrequency,
                 category: category,
                 description: recordDescription,
-                notes: notes
+                notes: notes,
+                notificationsEnabled: container.notificationsEnabled
             )
-            container.syncNotifications(for: record)
             container.refreshRecords()
             resetForm()
             return record
@@ -71,17 +91,23 @@ final class AddRecordViewModel {
         }
     }
 
-    func resetForm() {
-        personName = ""
-        transactionType = .lent
+    func resetForm(keepType: Bool = false, keepPerson: Bool = false) {
+        if !keepPerson {
+            personName = ""
+        }
+        if !keepType {
+            transactionType = .lent
+        }
         amountText = ""
         let now = Date()
         transactionDate = now
         dueDate = Calendar.current.date(byAdding: .day, value: 14, to: now) ?? now
+        paymentFrequency = .oneTime
         category = "Personal"
         recordDescription = ""
         notes = ""
         validationError = nil
         hasAttemptedSubmit = false
+        showDuplicateConfirmation = false
     }
 }

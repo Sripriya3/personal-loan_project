@@ -19,6 +19,7 @@ struct DashboardSummary: Equatable {
     let totalSplitBill: Decimal
     let outstandingReceivables: Decimal
     let outstandingPayables: Decimal
+    let totalOutstandingBalance: Decimal
     let netPosition: Decimal
     let totalRepaidReceivables: Decimal
     let totalRepaidPayables: Decimal
@@ -128,6 +129,7 @@ enum FinanceCalculationService {
             totalSplitBill: totalSplitBill.roundedCurrency,
             outstandingReceivables: outstandingReceivables.roundedCurrency,
             outstandingPayables: outstandingPayables.roundedCurrency,
+            totalOutstandingBalance: (outstandingReceivables + outstandingPayables).roundedCurrency,
             netPosition: (outstandingReceivables - outstandingPayables).roundedCurrency,
             totalRepaidReceivables: totalRepaidReceivables.roundedCurrency,
             totalRepaidPayables: totalRepaidPayables.roundedCurrency,
@@ -159,8 +161,10 @@ enum FinanceCalculationService {
             } else {
                 matchesSearch = record.personName.lowercased().contains(query)
                     || record.recordDescription.lowercased().contains(query)
+                    || record.category.lowercased().contains(query)
             }
 
+            let status = record.paymentStatus(relativeTo: referenceDate, calendar: calendar)
             let matchesFilter: Bool
             switch filter {
             case .all:
@@ -171,8 +175,10 @@ enum FinanceCalculationService {
                 matchesFilter = record.transactionType == .borrowed
             case .splitBill:
                 matchesFilter = record.transactionType == .splitBill
-            case .pending:
-                matchesFilter = record.settlementStatus == .pending
+            case .upcoming:
+                matchesFilter = status == .upcoming
+            case .dueToday:
+                matchesFilter = status == .dueToday
             case .partiallyPaid:
                 matchesFilter = record.settlementStatus == .partiallyPaid
             case .settled:

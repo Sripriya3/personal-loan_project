@@ -47,7 +47,7 @@ struct EditRecordView: View {
                     }
                 }
 
-                Section("Schedule") {
+                Section("Schedule & Frequency") {
                     HStack {
                         Text("Transaction Date")
                             .foregroundStyle(AppTheme.textSecondary)
@@ -57,6 +57,12 @@ struct EditRecordView: View {
                     }
 
                     DatePicker("Due Date", selection: $viewModel.dueDate, displayedComponents: .date)
+
+                    Picker("Payment Frequency", selection: $viewModel.paymentFrequency) {
+                        ForEach(PaymentFrequency.allCases) { frequency in
+                            Text(frequency.displayName).tag(frequency)
+                        }
+                    }
                 }
 
                 Section("Details") {

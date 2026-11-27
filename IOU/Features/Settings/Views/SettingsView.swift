@@ -1,12 +1,19 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 
-/// Application settings covering security, notifications, currency, theme, export, and data reset.
+/// Profile & Settings screen covering identity, security, notifications, currency, theme, backup/restore, and info.
 struct SettingsView: View {
     @Environment(DependencyContainer.self) private var container
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @Environment(\.openURL) private var openURL
+
+    @AppStorage(AppConstants.StorageKeys.userDisplayName)
+    private var userDisplayName: String = "Account Owner"
+
+    @AppStorage(AppConstants.StorageKeys.userAvatarColorHex)
+    private var userAvatarColorHex: String = "#4169E1"
 
     @AppStorage(AppConstants.StorageKeys.selectedCurrencyCode)
     private var selectedCurrencyCode: String = SupportedCurrency.inr.rawValue
@@ -24,9 +31,57 @@ struct SettingsView: View {
     private var notificationsEnabled: Bool = true
 
     @State private var viewModel = SettingsViewModel()
+    @State private var showBackupImporter = false
+
+    private var userInitials: String {
+        let parts = userDisplayName.split(whereSeparator: { $0.isWhitespace }).prefix(2)
+        let letters = parts.compactMap { $0.first.map { String($0).uppercased() } }.joined()
+        return letters.isEmpty ? "IO" : letters
+    }
 
     var body: some View {
         Form {
+            // User Profile Section
+            Section("Profile") {
+                HStack(spacing: 14) {
+                    Text(userInitials)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 52, height: 52)
+                        .background(Color(hex: userAvatarColorHex))
+                        .clipShape(Circle())
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Your Name", text: $userDisplayName)
+                            .font(.headline)
+
+                        Text("Personal Finance Ledger")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+                .padding(.vertical, 4)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(AppConstants.avatarPaletteHex, id: \.self) { hex in
+                            Circle()
+                                .fill(Color(hex: hex))
+                                .frame(width: 28, height: 28)
+                                .overlay(
+                                    Circle()
+                                        .stroke(Color.primary, lineWidth: userAvatarColorHex == hex ? 2.5 : 0)
+                                        .padding(-3)
+                                )
+                                .onTapGesture {
+                                    userAvatarColorHex = hex
+                                }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
             // Security Section
             Section("Security & Privacy") {
                 Toggle("Require Authentication on Launch", isOn: $appLockEnabled)
@@ -97,6 +152,8 @@ struct SettingsView: View {
                 }
             } header: {
                 Text("Notifications")
+            } footer: {
+                Text("Schedules local alerts 3 days before, 1 day before, on the due date, and for overdue balances.")
             }
 
             // Preferences Section
@@ -127,14 +184,20 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            // Data Export & Management
-            Section("Data Management") {
+            // Backup, Restore & Export
+            Section("Backup & Data Management") {
                 Button {
                     viewModel.exportJSON(records: container.records)
                 } label: {
-                    Label("Export Records as JSON", systemImage: "curlybraces")
+                    Label("Export JSON Backup", systemImage: "curlybraces")
                 }
                 .disabled(container.records.isEmpty)
+
+                Button {
+                    showBackupImporter = true
+                } label: {
+                    Label("Restore from JSON Backup", systemImage: "arrow.down.doc.fill")
+                }
 
                 Button {
                     viewModel.exportCSV(records: container.records)
@@ -146,9 +209,9 @@ struct SettingsView: View {
                 Button(role: .destructive) {
                     viewModel.showDeleteAllConfirmation = true
                 } label: {
-                    Label("Delete All Records", systemImage: "trash.fill")
+                    Label("Delete All Data", systemImage: "trash.fill")
                 }
-                .disabled(container.records.isEmpty)
+                .disabled(container.records.isEmpty && container.people.isEmpty && container.rewardTransactions.isEmpty)
             }
 
             // About Section
@@ -166,7 +229,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .navigationTitle("Settings")
+        .navigationTitle("Profile & Settings")
         .task {
             await viewModel.loadStatus(container: container)
         }
@@ -181,17 +244,40 @@ struct SettingsView: View {
                 ShareSheet(items: [url])
             }
         }
+        .fileImporter(
+            isPresented: $showBackupImporter,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                do {
+                    let count = try DataExporter.importJSONBackup(from: url, into: container.persistenceService)
+                    container.refreshRecords()
+                    container.syncDueDateMonitoring()
+                    viewModel.alertTitle = "Backup Restored"
+                    viewModel.alertMessage = "Restored \(count) new IOU record(s)."
+                } catch {
+                    viewModel.alertTitle = "Restore Failed"
+                    viewModel.alertMessage = error.localizedDescription
+                }
+            case .failure(let error):
+                viewModel.alertTitle = "Restore Cancelled"
+                viewModel.alertMessage = error.localizedDescription
+            }
+        }
         .confirmationDialog(
-            "Delete All Records?",
+            "Delete All Data?",
             isPresented: $viewModel.showDeleteAllConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete All (\(container.records.count) Records)", role: .destructive) {
+            Button("Delete All Records & History", role: .destructive) {
                 viewModel.deleteAllRecords(container: container)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently deletes every IOU transaction, repayment history, and pending reminder on this device.")
+            Text("This permanently deletes every IOU transaction, person profile, repayment, reward history, and pending reminder on this device.")
         }
         .alert(
             viewModel.alertTitle ?? "Notice",
@@ -222,7 +308,7 @@ struct SettingsView: View {
     private var permissionStatusColor: Color {
         switch viewModel.notificationAuthStatus {
         case .authorized, .provisional, .ephemeral:
-            return AppTheme.mint
+            return AppTheme.emerald
         case .denied:
             return AppTheme.danger
         case .notDetermined:

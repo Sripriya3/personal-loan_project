@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Detailed view of a single IOU record including repayment history, progress, edit, repayment, and delete actions.
+/// Detailed view of a single IOU record including repayment history, progress, reminder sharing, edit, and delete.
 struct RecordDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(DependencyContainer.self) private var container
@@ -31,6 +31,8 @@ struct RecordDetailView: View {
 
     private func detailContent(for record: IOURecord) -> some View {
         let typeColor = AppTheme.color(for: record.transactionType)
+        let currentStatus = record.paymentStatus
+        let overdueDays = record.overdueDays()
 
         return ScrollView {
             VStack(spacing: AppTheme.sectionSpacing) {
@@ -49,7 +51,7 @@ struct RecordDetailView: View {
 
                         Spacer()
 
-                        StatusBadgeView(status: record.settlementStatus, isOverdue: record.isOverdue)
+                        StatusBadgeView(paymentStatus: currentStatus, overdueDays: overdueDays)
                     }
 
                     Divider()
@@ -57,12 +59,12 @@ struct RecordDetailView: View {
                     HStack(spacing: 12) {
                         amountColumn(title: "Original", amount: record.amount, color: AppTheme.textPrimary)
                         Spacer()
-                        amountColumn(title: "Repaid", amount: record.totalRepaid, color: AppTheme.mint)
+                        amountColumn(title: "Repaid", amount: record.totalRepaid, color: AppTheme.emerald)
                         Spacer()
                         amountColumn(
                             title: "Outstanding",
                             amount: record.outstandingAmount,
-                            color: record.outstandingAmount == .zero ? AppTheme.mint : AppTheme.primaryBlue
+                            color: record.outstandingAmount == .zero ? AppTheme.emerald : AppTheme.primaryBlue
                         )
                     }
 
@@ -108,8 +110,8 @@ struct RecordDetailView: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
-                            .background(AppTheme.mint.opacity(0.16))
-                            .foregroundStyle(AppTheme.mint)
+                            .background(AppTheme.emerald.opacity(0.16))
+                            .foregroundStyle(AppTheme.emerald)
                             .clipShape(RoundedRectangle(cornerRadius: AppTheme.smallCornerRadius, style: .continuous))
                     }
 
@@ -130,6 +132,19 @@ struct RecordDetailView: View {
                     }
                 }
 
+                // Optional explicit reminder sharing for unsettled transactions
+                if record.settlementStatus != .settled {
+                    ShareLink(item: NotificationService.shareableReminderText(for: record)) {
+                        Label("Share Payment Reminder", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(AppTheme.secondaryCardBackground)
+                            .foregroundStyle(AppTheme.primaryBlue)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.smallCornerRadius, style: .continuous))
+                    }
+                }
+
                 // Metadata Card
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Transaction Info")
@@ -137,12 +152,21 @@ struct RecordDetailView: View {
                         .foregroundStyle(AppTheme.textPrimary)
 
                     metadataRow(label: "Category", value: record.category)
+                    metadataRow(label: "Frequency", value: record.paymentFrequency.displayName)
                     metadataRow(label: "Transaction Date", value: record.transactionDate.formattedMedium)
                     metadataRow(
                         label: "Due Date",
                         value: record.dueDate.formattedMedium,
-                        valueColor: record.isOverdue ? AppTheme.danger : AppTheme.textPrimary
+                        valueColor: currentStatus == .overdue ? AppTheme.danger : AppTheme.textPrimary
                     )
+
+                    if overdueDays > 0 {
+                        metadataRow(
+                            label: "Overdue Duration",
+                            value: "\(overdueDays) \(overdueDays == 1 ? "day" : "days")",
+                            valueColor: AppTheme.danger
+                        )
+                    }
 
                     if !record.recordDescription.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
@@ -198,7 +222,7 @@ struct RecordDetailView: View {
                         ForEach(record.sortedRepayments) { repayment in
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppTheme.mint)
+                                    .foregroundStyle(AppTheme.emerald)
                                     .padding(.top, 2)
 
                                 VStack(alignment: .leading, spacing: 3) {
@@ -218,7 +242,7 @@ struct RecordDetailView: View {
                                 CurrencyText(
                                     amount: repayment.amount,
                                     font: .subheadline.weight(.bold),
-                                    color: AppTheme.mint
+                                    color: AppTheme.emerald
                                 )
                             }
                             .padding(12)

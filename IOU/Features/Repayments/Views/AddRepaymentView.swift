@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sheet for logging partial or full repayments against an IOU record.
+/// Sheet for logging partial or full repayments and earning on-time/settlement reward points.
 struct AddRepaymentView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(DependencyContainer.self) private var container
@@ -16,6 +16,10 @@ struct AddRepaymentView: View {
 
     private var activeSymbol: String {
         (SupportedCurrency(rawValue: currencyCode) ?? .inr).symbol
+    }
+
+    private var isSelectedDateOnTime: Bool {
+        RewardPointsService.isOnTime(repaymentDate: viewModel.repaymentDate, dueDate: viewModel.record.dueDate)
     }
 
     var body: some View {
@@ -51,7 +55,7 @@ struct AddRepaymentView: View {
                             viewModel.fillFullOutstandingAmount()
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(AppTheme.mint)
+                        .tint(AppTheme.emerald)
                     }
                 }
 
@@ -59,7 +63,7 @@ struct AddRepaymentView: View {
                     HStack(spacing: 8) {
                         Text(activeSymbol)
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppTheme.mint)
+                            .foregroundStyle(AppTheme.emerald)
 
                         TextField("0.00", text: $viewModel.amountText)
                             .keyboardType(.decimalPad)
@@ -76,6 +80,17 @@ struct AddRepaymentView: View {
 
                     TextField("Notes (e.g., UPI, Bank Transfer, Cash)", text: $viewModel.notes, axis: .vertical)
                         .lineLimit(2...4)
+                }
+
+                Section {
+                    Label(
+                        isSelectedDateOnTime
+                            ? "On-time payment: Earn +10 pts (+20 on-time bonus, +30 if settled)"
+                            : "Successful payment: Earn +10 pts (+30 if settled in full)",
+                        systemImage: "sparkles"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.emerald)
                 }
 
                 if let error = displayedError {

@@ -10,6 +10,7 @@ final class EditRecordViewModel {
     var personName: String
     var amountText: String
     var dueDate: Date
+    var paymentFrequency: PaymentFrequency
     var recordDescription: String
     var category: String
     var notes: String
@@ -23,6 +24,7 @@ final class EditRecordViewModel {
         self.personName = record.personName
         self.amountText = CurrencyFormatter.editableString(for: record.amount)
         self.dueDate = record.dueDate
+        self.paymentFrequency = record.paymentFrequency
         self.recordDescription = record.recordDescription
         self.category = record.category
         self.notes = record.notes
@@ -62,16 +64,17 @@ final class EditRecordViewModel {
         defer { isSubmitting = false }
 
         do {
-            try container.persistenceService.updateRecord(
+            try container.transactionService.updateTransaction(
                 record,
                 personName: personName,
                 amount: amount,
                 dueDate: dueDate,
+                paymentFrequency: paymentFrequency,
                 description: recordDescription,
                 category: category,
-                notes: notes
+                notes: notes,
+                notificationsEnabled: container.notificationsEnabled
             )
-            container.syncNotifications(for: record)
             container.refreshRecords()
             return true
         } catch {
